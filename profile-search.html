@@ -523,34 +523,7 @@
     
     <p style="margin-top: 15px; font-weight: 700; color: #231942; font-size: 14px;">आगे और प्रोफाइल देखने के लिए कोई एक प्लान चुनें:</p>
     
-  <div class="plan-options" style="display:flex;flex-direction:column;gap:10px;margin-top:10px;">
-
-  <label class="plan-card" style="display:flex;align-items:center;gap:12px;padding:12px 15px;border:2px solid #e0e0e0;border-radius:12px;cursor:pointer;">
-    <input type="radio" name="renewPlan" value="99" data-profiles="15" style="width:20px;height:20px;accent-color:#5541a8;">
-    <div style="display:flex;justify-content:space-between;width:100%;align-items:center;font-size:15px;">
-      <span>15 Profiles<br><small style="color:#5d536d;">सिर्फ़ ₹6.6 प्रति प्रोफाइल</small></span>
-      <b style="color:#a8325b;font-size:18px;">₹99</b>
-    </div>
-  </label>
-
-  <label class="plan-card" style="position:relative;display:flex;align-items:center;gap:12px;padding:12px 15px;border:2px solid #5541a8;border-radius:12px;cursor:pointer;background:#f7f4ff;">
-    <span style="position:absolute;top:-10px;right:14px;background:#e08a1e;color:#3a2300;font-size:11.5px;font-weight:900;padding:3px 10px;border-radius:999px;">⭐ सबसे लोकप्रिय</span>
-    <input type="radio" name="renewPlan" value="149" data-profiles="30" checked style="width:20px;height:20px;accent-color:#5541a8;">
-    <div style="display:flex;justify-content:space-between;width:100%;align-items:center;font-size:15px;">
-      <span>30 Profiles<br><small style="color:#5d536d;">सिर्फ़ ₹5 प्रति प्रोफाइल</small></span>
-      <b style="color:#a8325b;font-size:18px;">₹149</b>
-    </div>
-  </label>
-
-  <label class="plan-card" style="display:flex;align-items:center;gap:12px;padding:12px 15px;border:2px solid #e0e0e0;border-radius:12px;cursor:pointer;">
-    <input type="radio" name="renewPlan" value="249" data-profiles="60" style="width:20px;height:20px;accent-color:#5541a8;">
-    <div style="display:flex;justify-content:space-between;width:100%;align-items:center;font-size:15px;">
-      <span>60 Profiles<br><small style="color:#5d536d;">सिर्फ़ ₹4.2 प्रति प्रोफाइल · सबसे बचत</small></span>
-      <b style="color:#a8325b;font-size:18px;">₹249</b>
-    </div>
-  </label>
-
-</div>
+    <div class="plan-options" id="renewPlanOptions" style="display:flex;flex-direction:column;gap:10px;margin-top:10px;"></div>
 
     <a id="renewWaBtn" class="mm-join" href="#" target="_blank" style="margin-top: 20px; background: linear-gradient(135deg, #25d366, #1db954); color: #05230e; font-weight: 900;">
       💬 एडमिन से संपर्क करें (WhatsApp)
@@ -582,6 +555,33 @@ const SESSION_KEY = 'mvm_member_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7;
 
 const STRONG_MIN_NUMBER = 8;
+
+/* ================= PLANS: single source of truth ================= */
+const PLANS = [
+  { price: 99,  profiles: 15 },
+  { price: 149, profiles: 30, popular: true },  // default selected + "सबसे लोकप्रिय"
+  { price: 249, profiles: 60 }
+];
+
+function perProfile(p) { return Math.round(p.price / p.profiles * 10) / 10; }
+
+function renderPlanOptions(radioName) {
+  const best = PLANS.reduce((a, b) => perProfile(b) < perProfile(a) ? b : a);
+  return PLANS.map(p => {
+    const sel = !!p.popular;
+    return `
+<label class="plan-card" style="position:relative;display:flex;align-items:center;gap:12px;padding:12px 15px;border:2px solid ${sel ? '#5541a8' : '#e0e0e0'};border-radius:12px;cursor:pointer;${sel ? 'background:#f7f4ff;' : ''}">
+  ${sel ? '<span style="position:absolute;top:-10px;right:14px;background:#e08a1e;color:#3a2300;font-size:11.5px;font-weight:900;padding:3px 10px;border-radius:999px;">⭐ सबसे लोकप्रिय</span>' : ''}
+  <input type="radio" name="${radioName}" value="${p.price}" data-profiles="${p.profiles}" ${sel ? 'checked' : ''} style="width:20px;height:20px;accent-color:#5541a8;">
+  <div style="display:flex;justify-content:space-between;width:100%;align-items:center;font-size:15px;text-align:left;">
+    <span>${p.profiles} Profiles<br><small style="color:#5d536d;">सिर्फ़ ₹${perProfile(p)} प्रति प्रोफाइल${p === best ? ' · सबसे बचत' : ''}</small></span>
+    <b style="color:#a8325b;font-size:18px;">₹${p.price}</b>
+  </div>
+</label>`;
+  }).join('');
+}
+
+const MIN_PLAN_PRICE = Math.min(...PLANS.map(p => p.price));
 
 const GOTRA_LABELS = {
   SHANDILYA: 'शाण्डिल्य', SAVARNA: 'सवर्ण', VATS: 'वत्स', KASHYAP: 'काश्यप',
@@ -830,28 +830,10 @@ function renderMemberModalStep() {
       '<h3>सदस्यता प्लान चुनें</h3>' +
       '<p>अहाँ अपन आवश्यकता अनुसार कोनो एकटा प्लान चुनि सकैत छी:</p>' +
       
-      '<div class="plan-options" style="display: flex; flex-direction: column; gap: 10px; margin: 15px 0; text-align: left;">' +
-        '<label class="plan-card" style="display: flex; align-items: center; gap: 12px; padding: 12px 15px; border: 2px solid #e0e0e0; border-radius: 12px; cursor: pointer;">' +
-          '<input type="radio" name="joinPlan" value="151" data-profiles="10" checked style="width: 20px; height: 20px; accent-color: #5541a8;">' +
-          '<div style="display: flex; justify-content: space-between; width: 100%; align-items: center; font-size: 15px;">' +
-            '<span>10 Profiles</span><b style="color: #a8325b; font-size: 18px;">₹151</b>' +
-          '</div>' +
-        '</label>' +
-        '<label class="plan-card" style="display: flex; align-items: center; gap: 12px; padding: 12px 15px; border: 2px solid #e0e0e0; border-radius: 12px; cursor: pointer;">' +
-          '<input type="radio" name="joinPlan" value="251" data-profiles="20" style="width: 20px; height: 20px; accent-color: #5541a8;">' +
-          '<div style="display: flex; justify-content: space-between; width: 100%; align-items: center; font-size: 15px;">' +
-            '<span>20 Profiles</span><b style="color: #a8325b; font-size: 18px;">₹251</b>' +
-          '</div>' +
-        '</label>' +
-        '<label class="plan-card" style="display: flex; align-items: center; gap: 12px; padding: 12px 15px; border: 2px solid #e0e0e0; border-radius: 12px; cursor: pointer;">' +
-          '<input type="radio" name="joinPlan" value="301" data-profiles="30" style="width: 20px; height: 20px; accent-color: #5541a8;">' +
-          '<div style="display: flex; justify-content: space-between; width: 100%; align-items: center; font-size: 15px;">' +
-            '<span>30 Profiles</span><b style="color: #a8325b; font-size: 18px;">₹301</b>' +
-          '</div>' +
-        '</label>' +
+      '<div class="plan-options" style="display:flex;flex-direction:column;gap:10px;margin:15px 0;text-align:left;">' +
+        renderPlanOptions('joinPlan') +
       '</div>' +
-      
-      '<div class="mm-proof"><span>🤝</span><div>एखन तक 230 सँ बेसी लोक सदस्यता लऽ कऽ प्रतिदिन अपन विवाह संबंधी बात आगाँ बढ़ा रहल छथि।</div></div>' +
+      '<div class="mm-proof"><span>🤝</span><div>एखन तक ' + getDynamicMemberCount() + ' सँ बेसी लोक सदस्यता लऽ कऽ प्रतिदिन अपन विवाह संबंधी बात आगाँ बढ़ा रहल छथि।</div></div>' +
       
       '<a class="mm-join" id="mmJoinWaBtn" href="#" target="_blank" rel="noopener noreferrer">💬 चुने हुए प्लान के लिए WhatsApp करें</a>' +
       '<button type="button" class="mm-later" id="mmBackFromPlans">← वापस</button>';
@@ -1018,9 +1000,8 @@ function renderMemberModalStep() {
       '<button type="button" class="mm-close" aria-label="बंद करें">✕</button>' +
       '<div class="mm-icon">🚫</div>' +
       '<h3>इस नंबर पर सदस्यता नहीं मिली</h3>' +
-      '<p>इस WhatsApp नंबर से कोई सक्रिय सदस्यता नहीं मिली। कृपया ₹301 मेंबर बनें या दूसरा नंबर आज़माएँ।</p>' +
-      '<a class="mm-join" href="' + waLink(MEMBER_WA_TEXT) + '" target="_blank" rel="noopener noreferrer">💬 मेंबर बनें (₹301)</a>' +
-      '<button type="button" class="mm-alt" id="mmRetry2">🔄 दूसरा नंबर डालें</button>' +
+     '<p>इस WhatsApp नंबर से कोई सक्रिय सदस्यता नहीं मिली। कृपया मेंबर बनें या दूसरा नंबर आज़माएँ।</p>' +
+'<a class="mm-join" href="' + waLink(MEMBER_WA_TEXT) + '" ...>💬 मेंबर बनें (₹' + MIN_PLAN_PRICE + ' से शुरू)</a>' +'<button type="button" class="mm-alt" id="mmRetry2">🔄 दूसरा नंबर डालें</button>' +
       '<button type="button" class="mm-later">बाद में</button>';
 
     body.querySelector('.mm-close').addEventListener('click', closeMemberModal);
@@ -1506,6 +1487,7 @@ function closeRenewModal() {
   document.getElementById('renewModal').classList.remove('open');
 }
 
+document.getElementById('renewPlanOptions').innerHTML = renderPlanOptions('renewPlan');
 document.querySelectorAll('input[name="renewPlan"]').forEach(radio => {
   radio.addEventListener('change', updateRenewWaLink);
 });
