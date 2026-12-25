@@ -558,9 +558,9 @@ const STRONG_MIN_NUMBER = 8;
 
 /* ================= PLANS: single source of truth ================= */
 const PLANS = [
-  { price: 99,  profiles: 15 },
-  { price: 149, profiles: 30, popular: true },  // default selected + "सबसे लोकप्रिय"
-  { price: 249, profiles: 60 }
+  { price: 99,  profiles: 10 },
+  { price: 149, profiles: 20, popular: true },  // default selected + "सबसे लोकप्रिय"
+  { price: 249, profiles: 30 }
 ];
 
 function perProfile(p) { return Math.round(p.price / p.profiles * 10) / 10; }
@@ -1692,7 +1692,7 @@ async function shareProfile() {
 /* ================= DYNAMIC MEMBER COUNT ================= */
 function getDynamicMemberCount() {
   // 1. Base Number (Aaj ka starting number)
-  const baseCount = 103;
+  const baseCount = 75;
   
   // 2. Base Date (Jis din aapne 230 set kiya hai, aaj ki date daalein: YYYY-MM-DD)
   // Maan lijiye aaj 15 May 2024 hai.
