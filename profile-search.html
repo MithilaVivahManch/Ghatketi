@@ -632,10 +632,33 @@ function getSession() {
   try {
     const s = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
     if (!s) return null;
-    if (s.expiresAt && Date.now() >= s.expiresAt) { sessionStorage.removeItem(SESSION_KEY); return null; }
+
+    // expiresAt seconds, milliseconds ya date-string, teeno chalenge
+    let exp = s.expiresAt;
+    if (typeof exp === 'string' && isNaN(Number(exp))) exp = Date.parse(exp);
+    exp = Number(exp);
+    if (Number.isFinite(exp) && exp > 0) {
+      if (exp < 1e12) exp *= 1000;          // seconds -> millis
+      if (Date.now() >= exp) { sessionStorage.removeItem(SESSION_KEY); return null; }
+    }
     return s;
   } catch { return null; }
 }
+
+function isMemberUnlocked() {
+  const s = getSession();
+  return !!(s && s.sessionToken) && !isLimitExhausted;
+}
+
+function unlockAllPhotos() {
+  document.querySelectorAll('.photo.blurred').forEach(photo => {
+    photo.classList.remove('blurred');
+    photo.classList.add('unlocked');
+    const lock = photo.querySelector('.photo-lock');
+    if (lock) lock.remove();
+  });
+}
+
 function saveSession(data) { try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(data)); } catch (e) {} }
 function clearSession() { try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {} }
 
@@ -944,12 +967,7 @@ function renderMemberModalStep() {
         });
         closeMemberModal();
 
-        const allPhotos = document.querySelectorAll('.photo.blurred');
-        allPhotos.forEach(photo => {
-            photo.classList.remove('blurred');
-            const lock = photo.querySelector('.photo-lock');
-            if (lock) lock.remove();
-        });
+        unlockAllPhotos();
 
         // Ab Original UI render karo
         renderFullProfile(data.profile, data.quota);
@@ -1278,14 +1296,14 @@ async function fetchProfileWithToken(profileId, cardEl) {
         isLimitExhausted = true;
         saveSession({ ...session, quota: { ...session.quota, remainingProfileViews: 0, usedProfileViews: data.maxProfileViews } });
         
-        document.querySelectorAll('.photo.soft-blur').forEach(photo => {
-            photo.classList.remove('soft-blur');
-            photo.classList.add('blurred');
-            const lock = document.createElement('div');
-            lock.className = 'photo-lock';
-            lock.innerHTML = '<span class="lock-icon">🔒</span><small>सीमा पूरी हो गई</small>';
-            photo.appendChild(lock);
-        });
+       document.querySelectorAll('.photo.unlocked').forEach(photo => {
+          photo.classList.remove('unlocked');
+          photo.classList.add('blurred');
+          const lock = document.createElement('div');
+          lock.className = 'photo-lock';
+          lock.innerHTML = '<span class="lock-icon">🔒</span><small>सीमा पूरी हो गई</small>';
+          photo.appendChild(lock);
+      });
 
         showRenewModal(data.maxProfileViews);
         return;
@@ -1320,21 +1338,19 @@ function buildPhoto(p) {
   img.loading = 'lazy';
   img.src = url;
 
-  const session = getSession();
-
-  if (session && session.sessionToken && !isLimitExhausted) {
-    // Logged in aur limit bachi hai -> Soft Blur
-    photo.classList.add('soft-blur');
+  if (isMemberUnlocked()) {
+    // Member hai aur limit bachi hai -> saaf photo (load more par bhi yahi)
+    photo.classList.add('unlocked');
     photo.appendChild(img);
-  } else {
-    // Limit khatam ya logged out -> Heavy Blur + Lock
-    const lock = document.createElement('div');
-    lock.className = 'photo-lock';
-    lock.innerHTML = '<span class="lock-icon">🔒</span><small>' + (isLimitExhausted ? 'सीमा पूरी हो गई' : 'रजिस्टर्ड सदस्यों को ही फोटो दिखाई जाती है') + '</small>';
-    photo.classList.add('blurred');
-    photo.append(img, lock);
+    return photo;
   }
-  
+
+  const lock = document.createElement('div');
+  lock.className = 'photo-lock';
+  lock.innerHTML = '<span class="lock-icon">🔒</span><small>' +
+    (isLimitExhausted ? 'सीमा पूरी हो गई' : 'रजिस्टर्ड सदस्यों को ही फोटो दिखाई जाती है') + '</small>';
+  photo.classList.add('blurred');
+  photo.append(img, lock);
   return photo;
 }
 
